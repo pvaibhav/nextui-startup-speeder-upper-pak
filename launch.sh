@@ -14,6 +14,18 @@ restart() {
 	exit 0
 }
 
+# NextUI runs boot.d hooks either directly from MinUI.pak/launch.sh or via .system/common/launch.sh.
+has_boot_hooks() {
+	local sys="${SYSTEM_PATH:-${SDCARD_PATH:-/mnt/SDCARD}/.system/tg5040}"
+	local launch="$sys/paks/MinUI.pak/launch.sh"
+	local common="$sys/../common/launch.sh"
+	[ -x "$sys/bin/run_hooks.sh" ] || [ -x "$sys/../common/bin/run_hooks.sh" ] ||
+		[ -x "$sys/../common/run_hooks.sh" ] || return 1
+	grep -q '^[[:space:]]*[^#]*run_hooks.*boot\.d' "$launch" 2>/dev/null && return 0
+	grep -q '^[[:space:]]*[^#]*common/launch\.sh' "$launch" 2>/dev/null &&
+		grep -q '^[[:space:]]*[^#]*run_hooks.*boot\.d' "$common" 2>/dev/null
+}
+
 case "$(sed -n 's/^hwserial[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo | cut -c1-6)" in
 	TG3040 | TG4040) ;;
 	*)
@@ -30,7 +42,7 @@ unbusy
 case "$state" in
 stock | partial)
 	# The question after the first fast startup comes from a NextUI startup hook.
-	if [ ! -x "$SYSTEM_PATH/bin/run_hooks.sh" ] || ! grep -q 'run_hooks.sh" boot.d' "$SYSTEM_PATH/paks/MinUI.pak/launch.sh"; then
+	if ! has_boot_hooks; then
 		say "This needs a newer NextUI.\nPlease update NextUI first."
 		exit 0
 	fi
