@@ -203,14 +203,14 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule);
 
 	<h2>What the Brick stops doing</h2>
 	<ul>
+		<li>Making you hold the power button for a full second to turn it on. A quick tap is enough now.</li>
 		<li>Waiting for a computer's flashing tool that isn't there.</li>
 		<li>Printing boot messages to a serial port nobody's listening to.</li>
-		<li>Running early U-Boot uncached and scanning the device tree linearly thousands of times.</li>
-		<li>Power-cycling known panels twice and loading the kernel sequentially after panel delays.</li>
-		<li>Running kernel SLUB allocator debugging checks on every boot allocation.</li>
-		<li>Spawning dozens of serial init shell scripts before mounting the SD card and starting your menu.</li>
-		<li>Waiting for USB host and Wi-Fi controllers before showing the first frame.</li>
-		<li>Requiring a 1-second power-button hold to switch on (shortened to a 128 ms tap).</li>
+		<li>Starting up with the CPU caches turned off and scanning the hardware map over and over.</li>
+		<li>Power-cycling the screen twice and waiting around before loading the OS.</li>
+		<li>Running memory-debugging checks on every boot.</li>
+		<li>Running dozens of startup scripts one by one before mounting the SD card and opening your menu.</li>
+		<li>Waiting for Wi-Fi and USB ports to come up before showing the first screen.</li>
 	</ul>
 
 	<h2>If it won't connect</h2>

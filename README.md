@@ -24,8 +24,8 @@ Brick into a computer and open the
 in Chrome or Edge. It asks the same questions, on a web page. No SD card
 needed.
 
-Upgrading from v1.x works directly in place and automatically restores v1's
-`/rom` and `/overlay` edits back to TrimUI stock.
+Upgrading from v1.x works right in place and cleans up the older tweaks
+automatically.
 
 ## Use
 
@@ -49,21 +49,19 @@ slow lane.
   on TrimUI firmware 1.1.1. Anything else gets a polite no.
 - NextUI with startup hooks, or the web installer and a USB cable.
 
-## What stops happening at startup
+## What the Brick stops doing
 
+- Making you hold the power button for a full second to turn it on. A quick tap is enough now.
 - Waiting for a computer's flashing tool that isn't there.
 - Printing boot messages to a serial port nobody's listening to.
-- Running early U-Boot uncached and doing thousands of linear device-tree scans.
-- Power-cycling positively identified `jd9168` panels twice and reading the
-  kernel sequentially after display delays instead of during them.
-- Running kernel SLUB allocator debugging checks on every boot allocation.
-- Spawning dozens of serial shell scripts before mounting the SD card and
-  handing off to your menu.
-- Blocking the first frame on USB host and Wi-Fi controller initialization.
-- Requiring a 1-second power-button hold to turn on (shortened to a 128 ms tap on the AXP2202 PMIC).
+- Starting up with the CPU caches turned off and scanning the hardware map over and over.
+- Power-cycling the screen twice and waiting around before loading the OS.
+- Running memory-debugging checks on every boot.
+- Running dozens of startup scripts one by one before mounting the SD card and opening your menu.
+- Waiting for Wi-Fi and USB ports to come up before showing the first screen.
 
-Undo puts everything back exactly the way TrimUI shipped it. TrimUI's `/rom`
-and `/overlay` partitions are never modified. For the curious:
+Undo puts everything back exactly the way TrimUI shipped it. TrimUI's own
+system files are never modified. For the curious:
 [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Credits
