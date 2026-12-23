@@ -210,6 +210,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule);
 		<li>Running kernel SLUB allocator debugging checks on every boot allocation.</li>
 		<li>Spawning dozens of serial init shell scripts before mounting the SD card and starting your menu.</li>
 		<li>Waiting for USB host and Wi-Fi controllers before showing the first frame.</li>
+		<li>Requiring a 1-second power-button hold to switch on (shortened to a 128 ms tap).</li>
 	</ul>
 
 	<h2>If it won't connect</h2>
@@ -220,8 +221,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule);
 	</ul>
 
 	<footer>
-		The tweaks come from boot research for <a href="https://github.com/pvaibhav/BaseOS">BaseOS</a>,
-		which starts Anbernic handhelds in about 4 seconds.
+		The tweaks come from boot research for <a href="https://github.com/pvaibhav/BaseOS">BaseOS</a>.
 		Undo puts everything back exactly the way TrimUI shipped it.
 		<a href="https://github.com/pvaibhav/nextui-startup-speeder-upper-pak/blob/main/docs/how-it-works.md">How it works</a>,
 		and the <a href="https://github.com/pvaibhav/nextui-startup-speeder-upper-pak">source</a>.

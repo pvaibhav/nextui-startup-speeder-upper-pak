@@ -17,7 +17,7 @@ TrimUI's own `MainUI`.
 | U-Boot DTB | `burn_key=0`, `debug_mode=0` | ~1.2 s saved (3.7 s over USB) |
 | U-Boot early MMU | Enables L1/L2 cache and cached DRAM stack during `board_init_f` and BSS clear | ~270 ms saved |
 | U-Boot FDT index | Single-pass DTB node, alias and phandle index plus empty Ethernet-alias bypass | ~110 ms saved |
-| U-Boot panel & preload | Skips second panel power cycle on positively identified `jd9168` panels (`TG3040`/`TG4040`), trims reset-low (`120->10 ms`) and post-DISPON waits (`TG3040`/`TG4040`, matching v1.1.1), and overlaps reading `boot.img` directly to `0x4007f800` during existing panel waits | ~350 ms saved |
+| U-Boot panel & preload | Skips second panel power cycle on positively identified `jd9168` panels, trims reset-low (`120->10 ms`) and post-DISPON waits (matching v1.1.1), and overlaps reading `boot.img` directly to `0x4007f800` during existing panel waits | ~350 ms saved |
 | U-Boot eMMC & `p7` | Skips redundant `mmc_exit` CMD1 retry and skips FAT listing on non-FAT `private` (`p7`) | ~50 ms saved |
 
 ### Kernel and userspace (`p8` BaseOS-for-Stock)
@@ -26,6 +26,7 @@ TrimUI's own `MainUI`.
 |---|---|---|
 | Kernel cmdline | `loglevel=1 rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1 brd.rd_nr=1 slub_debug=- panic=5` | ~3.7 s saved (`slub_debug=-` alone saves ~1.25 s) |
 | Deferred DT nodes | Marks `ehci1`, `ohci1` and `sdc1` (Wi-Fi SDIO) as `status="late"` at boot; tiny kernel modules start them in background right after handoff | ~110 ms saved |
+| PMIC tap-to-power-on | Sets `pmu_powkey_on_time = <0>` on `powerkey@0` via U-Boot `fdt set` so the stock `axp20x-pek` driver writes `0b00` (128 ms instead of 1000 ms) to AXP2202 `REG26H` bits `1:0` without touching long-press or forced-off timings | Tap to power on (128 ms) |
 | `p8` static C PID 1 | Raw 1.04 MiB LZ4 squashfs in TrimUI's unused `recovery` (`p8`) partition mounts `/rom` (`p5`), `/overlay` (`p6`), `/mnt/UDISK` (`p10`), `/mnt/SDCARD` (with exFAT bitmap prefetch), and stripped `pvrsrvkm.ko` + `dc_sunxi.ko` in parallel, then pivots into TrimUI's stock rootfs and starts your frontend | ~1.2 s saved |
 | Background Tina services | Starts `ubusd`, `procd-child`, `procd-child -h /etc/hotplug.json`, `adbd`, `xradio` Wi-Fi, USB1 host, `udev`, `dbus`, `network`, `hciattach`, `mtp`, `sysntpd`, `cron`, and restores per-model `fstab` `sync` options after handoff | Background services ready |
 
@@ -65,6 +66,20 @@ TrimUI's own `MainUI`.
   restored to TrimUI's `"recovery part not used!\n"` header with trailing blocks
   zeroed, and any legacy v1.x `/rom` or `/overlay` files are cleaned up.
 
+## Measured results
+
+All numbers measured on real hardware with NextUI from power-on (`cntvct_el0`):
+
+| Model & panel | State | Runs | Pre-Linux | `updater` handoff | `keymon.elf` (`speeder.sh time`) | `nextui.elf` |
+|---|---|---:|---:|---:|---:|---:|
+| Brick Hammer (`TG3040`, `jd9168`) | Factory stock | 2 | 6.66 s | 14.29 s | 14.76 s | 14.90 s |
+| Brick Hammer (`TG3040`, `jd9168`) | **v2.0.0** (median) | 5 | **1.24 s** | **2.10 s** | **2.39 s** | **2.53 s** |
+| Brick Pro (`TG4040`, `gh7003`) | Factory stock | 1 | 6.83 s | — | 15.03 s | 15.34 s |
+| Brick Pro (`TG4040`, `gh7003`) | v1.1.1 | 1 | 1.88 s | 5.15 s | 5.51 s | 5.88 s |
+| Brick Pro (`TG4040`, `gh7003`) | **v2.0.0** (median) | 5 | **1.38 s** | **2.25 s** | **2.54 s** | **2.66 s** |
+
+`gh7003` runs the unmodified second panel power cycle (~140 ms longer pre-Linux than `jd9168`). Every steady-state boot verified 61 Hz VSYNC (`TCON0_GCTL=0xc0000000`, `TCON0_GINT0=0x00000a00`, `iommu[1]`), GPU at 702 MHz, Wi-Fi, USB gamepad, `ubus`, `/overlay rw,sync`, and zero kernel faults.
+
 ## Measuring the startup
 
 `bin/bootclock` compares the ARM counter (`cntvct_el0`, running since power-on)
@@ -92,3 +107,9 @@ On internal storage:
 | `/dev/mmcblk0p8` (`recovery`) | 1.04 MiB LZ4 `p8-baseos.sqfs` |
 | `/etc/startup-speeder-upper` | trial/kept state and recorded before/after times |
 | `/etc/init.d/startup-speeder-trial`, `/etc/rc.d/S98startup-speeder-trial`, `/etc/startup-speeder-upper.d/` | temporary web-installer trial timer (removed once kept or undone) |
+
+## Building from source
+
+- `tools/gen-prelinux.py <MODEL> <boot_package.fex>` builds `data/<MODEL>/{prod_fast.bin,pkg.meta}` from `src/prelinux/`, verifies all branches with Capstone, and runs a 16-path strict-alignment ARMv7 MMU-off selector simulation.
+- `tools/gen-p8.py` builds `data/<MODEL>/{p8-baseos.sqfs,p8.meta}` from `src/p8/` (`init.c`, `procd-child`, `a133_late_usb.ko`, `a133_late_sdc1.ko`, and stripped stock GPU drivers).
+- `tools/build.sh` compiles `src/bootclock.c` and `src/repack_pkg.c` statically for arm64 and packages `dist/Startup.Speeder.Upper.pakz` and `dist/web`.

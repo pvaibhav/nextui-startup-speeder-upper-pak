@@ -19,7 +19,7 @@ Makes the TrimUI Brick, Brick Hammer and Brick Pro start in about
 to the SD card's root and restart.
 
 **On anything else (TrimUI stock OS, Spruce, CrossMix, MinUI):** plug the
-handheld into a computer and open the
+Brick into a computer and open the
 [web installer](https://pvaibhav.github.io/nextui-startup-speeder-upper-pak/)
 in Chrome or Edge. It asks the same questions, on a web page. No SD card
 needed.
@@ -30,7 +30,7 @@ Upgrading from v1.x works directly in place and automatically restores v1's
 ## Use
 
 1. Open Startup Speeder Upper in **Tools** and press **A**.
-2. The handheld restarts. Faster.
+2. The Brick restarts. Faster.
 3. Press **A** at "Keep the changes?".
 
 <img src="docs/screenshots/keep.png" alt="Started in 2.4 sec. Keep the changes?" width="400">
@@ -60,6 +60,7 @@ slow lane.
 - Spawning dozens of serial shell scripts before mounting the SD card and
   handing off to your menu.
 - Blocking the first frame on USB host and Wi-Fi controller initialization.
+- Requiring a 1-second power-button hold to turn on (shortened to a 128 ms tap on the AXP2202 PMIC).
 
 Undo puts everything back exactly the way TrimUI shipped it. TrimUI's `/rom`
 and `/overlay` partitions are never modified. For the curious:

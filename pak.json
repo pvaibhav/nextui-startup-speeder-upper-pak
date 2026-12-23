@@ -8,7 +8,7 @@
   "release_filename": "Startup.Speeder.Upper.pakz",
   "platforms": ["tg5040"],
   "changelog": {
-    "2.0.0": "Cuts startup from ~6 s down to ~2.5 s with faster pre-Linux boot and a lightweight startup runner in the unused recovery partition, leaving TrimUI's system partitions untouched. Upgrades cleanly from v1.x.",
+    "2.0.0": "Cuts startup from ~6 s down to ~2.5 s with faster pre-Linux boot, a lightweight startup runner in the unused recovery partition (leaving TrimUI's system partitions untouched), and 128 ms tap-to-power-on. Upgrades cleanly from v1.x.",
     "1.1.1": "Recognize NextUI boot hooks moved into .system/common/launch.sh.",
     "1.1.0": "Now compatible with the web installer.",
     "1.0.0": "First release."

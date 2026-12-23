@@ -1,5 +1,9 @@
 # Userland boot time on stock TrimUI firmware
 
+*Historical note from 1.0.0: v2.0.0 later solved userland boot cleanly via a
+self-contained `p8` squashfs without modifying `/rom` or `/overlay`. See
+[how-it-works.md](../how-it-works.md) for the shipped design.*
+
 Not pursued. On 2026-11-08 we decided the gains are not worth patching this
 many TrimUI and NextUI files, so Startup Speeder Upper stays at 1.0.0. The
 experiments were undone on both Bricks. This page records what was tried.
