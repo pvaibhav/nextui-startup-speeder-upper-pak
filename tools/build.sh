@@ -18,42 +18,49 @@ if [ ! -f "$presenter" ]; then
 fi
 echo "$PRESENTER_SHA  $presenter" | shasum -a 256 -c - > /dev/null
 
-# The boot timer is a tiny static program. CC can name an arm64 compiler
-# (the release workflow runs on an arm64 machine); otherwise Docker builds it.
-if [ ! -f build/bootclock ] || [ src/bootclock.c -nt build/bootclock ]; then
-	if [ -n "${CC:-}" ]; then
-		"$CC" -static -Os -s -Wall -Wextra -o build/bootclock src/bootclock.c
-	else
-		docker run --rm --platform linux/arm64 -v "$PWD":/w -w /w alpine:3.20 \
-			sh -c 'apk add -q gcc musl-dev && gcc -static -Os -s -Wall -Wextra -o build/bootclock src/bootclock.c'
+# Static arm64 helpers: CC can name an arm64 compiler (the release workflow runs
+# on an arm64 runner); otherwise Docker builds them.
+build_arm64_bin() {
+	local out="$1" src="$2"
+	if [ ! -f "$out" ] || [ "$src" -nt "$out" ]; then
+		if [ -n "${CC:-}" ]; then
+			"$CC" -static -Os -s -Wall -Wextra -Werror -o "$out" "$src"
+		else
+			docker run --rm --platform linux/arm64 -v "$PWD":/w -w /w alpine:3.20 \
+				sh -c "apk add -q gcc musl-dev >/dev/null && gcc -static -Os -s -Wall -Wextra -Werror -o '$out' '$src'"
+		fi
 	fi
-fi
+}
+
+build_arm64_bin build/bootclock src/bootclock.c
+build_arm64_bin build/repack_pkg src/repack_pkg.c
 
 rm -rf dist
-mkdir -p "$PAK/bin" "$PAK/sdearly"
+mkdir -p "$PAK/bin"
 cp launch.sh speeder.sh ui.sh pak.json LICENSE THIRD-PARTY.md "$PAK/"
-cp sdearly/startup-speeder-sd sdearly/mount-guard sdearly/launcher-wait "$PAK/sdearly/"
 cp -R data "$PAK/data"
 cp "$presenter" "$PAK/bin/minui-presenter"
-cp build/bootclock "$PAK/bin/bootclock"
-chmod 0755 "$PAK/launch.sh" "$PAK/speeder.sh" "$PAK/bin/"* "$PAK/sdearly/startup-speeder-sd"
+cp build/bootclock build/repack_pkg "$PAK/bin/"
+chmod 0755 "$PAK/launch.sh" "$PAK/speeder.sh" "$PAK/bin/"*
 
-for model in TG3040 TG4040; do
-	grep -q '^tweaked ' "$PAK/data/$model/bootpkg.patch"
-	[ -s "$PAK/data/$model/pvrsrvkm.ko" ]
+for model in TG3040 TG4040 TG5040; do
+	grep -q '^tweaked_pkg_sha256 ' "$PAK/data/$model/pkg.meta"
+	grep -q '^p8_sha256 ' "$PAK/data/$model/p8.meta"
+	[ -s "$PAK/data/$model/prod_fast.bin" ]
+	[ -s "$PAK/data/$model/p8-baseos.sqfs" ]
 done
+
 (cd dist && zip -qrX "Startup.Speeder.Upper.pakz" Tools)
 echo "dist/Startup.Speeder.Upper.pakz ($(du -h "dist/Startup.Speeder.Upper.pakz" | cut -f1))"
 
-# The web installer: the page, and the files it sends to a Brick over USB.
+# The web installer: the page, and the files it sends to a handheld over USB.
 # manifest.json lists them with their hashes; the page checks each on arrival.
 WEB=dist/web
 KIT=$WEB/kit
-mkdir -p "$KIT/bin" "$KIT/sdearly"
+mkdir -p "$KIT/bin"
 cp web/index.html web/app.js web/adb.js web/installer.js "$WEB/"
 cp speeder.sh "$KIT/"
-cp build/bootclock "$KIT/bin/bootclock"
-cp sdearly/startup-speeder-sd sdearly/mount-guard sdearly/launcher-wait "$KIT/sdearly/"
+cp build/bootclock build/repack_pkg "$KIT/bin/"
 cp -R data "$KIT/data"
 sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 {
@@ -61,7 +68,7 @@ sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 	sep=""
 	(cd "$KIT" && find . -type f ! -name manifest.json | sed 's|^\./||' | LC_ALL=C sort) | while read -r f; do
 		mode=420
-		case "$f" in speeder.sh | bin/* | sdearly/startup-speeder-sd) mode=493 ;; esac
+		case "$f" in speeder.sh | bin/*) mode=493 ;; esac
 		model=""
 		case "$f" in data/*) model=$(echo "$f" | cut -d/ -f2) ;; esac
 		printf '%s    {"path": "%s", "mode": %s, "sha256": "%s"' "$sep" "$f" "$mode" "$(sum "$KIT/$f")"

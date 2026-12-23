@@ -1,0 +1,8 @@
+# p8 BaseOS-for-Stock squashfs metadata for TG3040 (TrimUI v1.1.1). Built by tools/gen-p8.py.
+model TG3040
+p8_size 1089536
+p8_sectors 2128
+p8_sha256 0b2efa06c01ea47cb4bbf48541fe376519097f5b7ac6652b9bcd4492816f1920
+kernel_sha256 a64810e2b8998234593438667fde3e78359f4429e8b8aa5d474c94792cc9f02b
+pvrsrvkm_sha256 ff92cd946170e9525cf1359953e073c154108cc55e08ad62f17be31d4e5c9d73
+dc_sunxi_sha256 ad7dfc6fb4ac690a2aeea51545cc5494cf5832f5bf3f80b4c02ebf3464e7f912

@@ -1,0 +1,11 @@
+# Pre-Linux boot package metadata for TG4040 (TrimUI v1.1.1). Built by tools/gen-prelinux.py.
+model TG4040
+stock_sectors 2176
+tweaked_sectors 2208
+uboot_size 802816
+payload_size 16384
+stock_pkg_sha256 7e537bca7e5141d4536561d1041b869330f6d26f89d4c8c96ba26079c19c1aa2
+tweaked_pkg_sha256 5b4dc227a10f2aff7841cef6192027c2df2c1b4ef50aa7e9f35df53f4d8d6588
+prod_fast_sha256 a935eec23f8dc3e84d84277a1172ad61c369ee2b1097776dee18865b7d6d1e77
+dtb_burn_key_off 88760
+dtb_debug_mode_off 88676

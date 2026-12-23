@@ -1,0 +1,11 @@
+# Pre-Linux boot package metadata for TG3040 (TrimUI v1.1.1). Built by tools/gen-prelinux.py.
+model TG3040
+stock_sectors 2144
+tweaked_sectors 2176
+uboot_size 786432
+payload_size 16384
+stock_pkg_sha256 9e3ae29b54a8c87f73b8168764cc24a3f77a9aa7a8873721c3122937aaad5a31
+tweaked_pkg_sha256 087ccdeac25696c835be8b9d16dedc531e7904a7e1e7c3d6a4578dc5881841af
+prod_fast_sha256 df0dbd46d661dc95bc367b7a7d40ec6a791193d264a31ef8f0803f4f73f6d31c
+dtb_burn_key_off 88832
+dtb_debug_mode_off 88748

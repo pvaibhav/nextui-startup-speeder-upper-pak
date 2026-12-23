@@ -1,92 +1,95 @@
 # How it works
 
-A stock Brick spends most of its 15-second startup waiting. Each tweak below
-was measured on its own on a Brick Pro and Hammer, and kept only if it saved
-time and broke nothing.
+A stock TrimUI A133P handheld (Brick, Brick Hammer, Brick Pro, or Smart Pro)
+spends about 15 seconds starting up. v2.0.0 cuts that to about 2.4 seconds
+(measured on Brick Hammer from power-on to `keymon.elf`) while keeping the
+unmodified TrimUI Linux kernel, leaving `/rom` and `/overlay` untouched, and
+remaining transparent to NextUI, MinUI, Spruce, CrossMix, and TrimUI's own
+`MainUI`.
 
 ## The tweaks
 
-| Part | Change | Saves |
+### Pre-Linux (boot0 and boot package)
+
+| Part | Change | Effect |
 |---|---|---|
-| U-Boot | `burn_key` 1 to 0: no wait for a computer's flashing tool | 0.8 s, 3.3 s with a computer attached |
-| U-Boot | `debug_mode` 8 to 0, `pr_msg` check skipped: no serial output | 0.4 s |
-| U-Boot | Panel reset pulse 120 to 10 ms. Wait after display-on 50 to 10 ms (jd9168) or 250 to 10 ms (gh7003) | 0.3 to 0.5 s |
-| boot0 | Header byte 0x34, 8 to 0: no serial output | 0.15 s |
-| U-Boot env | `loglevel=1 rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1 brd.rd_nr=1` | 2.4 s |
-| `/rom` | GPU driver minus 21 MB of debug data | 0.2 s |
-| Overlay | `MainUI` replaced by a 200-byte script with the same model lines, for `strings MainUI` | 0.1 s |
-| Overlay | SD card mounted when init starts, not on its hotplug event | 1.6 s |
+| boot0 | Header byte `0x34` from 8 to 0 (serial output off) | ~150 ms saved |
+| U-Boot DTB | `burn_key=0`, `debug_mode=0` | ~1.2 s saved (3.7 s over USB) |
+| U-Boot early MMU | Enables L1/L2 cache and cached DRAM stack during `board_init_f` and BSS clear | ~270 ms saved |
+| U-Boot FDT index | Single-pass DTB node, alias and phandle index plus empty Ethernet-alias bypass | ~110 ms saved |
+| U-Boot panel & preload | Skips second panel power cycle on positively identified `jd9168` panels (`TG3040`/`TG4040`), trims reset-low (`120->10 ms`) and post-DISPON waits (`TG3040`/`TG4040`, matching v1.1.1), and overlaps reading `boot.img` directly to `0x4007f800` during existing panel waits | ~350 ms saved |
+| U-Boot eMMC & `p7` | Skips redundant `mmc_exit` CMD1 retry and skips FAT listing on non-FAT `private` (`p7`) | ~50 ms saved |
+
+### Kernel and userspace (`p8` BaseOS-for-Stock)
+
+| Part | Change | Effect |
+|---|---|---|
+| Kernel cmdline | `loglevel=1 rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1 brd.rd_nr=1 slub_debug=- panic=5` | ~3.7 s saved (`slub_debug=-` alone saves ~1.25 s) |
+| Deferred DT nodes | Marks `ehci1`, `ohci1` and `sdc1` (Wi-Fi SDIO) as `status="late"` at boot; tiny kernel modules start them in background right after handoff | ~110 ms saved |
+| `p8` static C PID 1 | Raw 1.04 MiB LZ4 squashfs in TrimUI's unused `recovery` (`p8`) partition mounts `/rom` (`p5`), `/overlay` (`p6`), `/mnt/UDISK` (`p10`), `/mnt/SDCARD` (with exFAT bitmap prefetch), and stripped `pvrsrvkm.ko` + `dc_sunxi.ko` in parallel, then pivots into TrimUI's stock rootfs and starts your frontend | ~1.2 s saved |
+| Background Tina services | Starts `ubusd`, `procd-child`, `procd-child -h /etc/hotplug.json`, `adbd`, `xradio` Wi-Fi, USB1 host, `udev`, `dbus`, `network`, `hciattach`, `mtp`, `sysntpd`, `cron`, and restores per-model `fstab` `sync` options after handoff | Background services ready |
 
 ## Safety nets
 
-- **Pinned hashes.** The boot package edits (`data/<model>/bootpkg.patch`,
-  from `tools/gen-patches.py`) go onto a copy of TrimUI's backup package. The
-  result must match a pinned hash, or nothing gets written. Unknown firmware
-  gets left alone.
-- **Backups stay stock.** Only the primaries get written: boot0 at sector 16
-  and the boot package at 32800. The backups at 256 and 24576 never change.
-  A damaged primary makes the Brick boot the backup, so a power cut mid-write
-  means a stock startup.
-- **Every write gets read back** and compared.
-- **Trial first.** Before changing anything, the tool records a trial in
-  `/etc/startup-speeder-upper` and adds a boot hook on the SD card. Next
-  startup, the hook asks "Keep the changes?" for 15 seconds. Only **A**
-  keeps them. Anything else undoes everything and restarts.
-- **Trial without a screen.** The web installer can't ask on the Brick, so
-  it asks on the web page. A start script on the Brick waits for the answer.
-  With none 2 minutes after the startup, it undoes everything and restarts.
-- **Exact undo.** The boot package and boot0 come back from TrimUI's backups,
-  the env gets TrimUI's values, and TrimUI's GPU driver, parked next to the
-  small one as `pvrsrvkm.ko.trimui`, gets renamed back. The overlay files and
-  marked script blocks get deleted.
+- **Pinned hashes and bounds checks.** The installer verifies the exact model,
+  TrimUI's backup boot package at sector 24576, the repacked package hash, the
+  `p8` partition capacity and factory placeholder header, and that the primary
+  package at sector 32800 ends well before partition 1. Unknown firmware or a
+  non-empty `recovery` partition is left alone.
+- **Backups stay stock.** Only primaries are written: `boot0` at sector 16 and
+  `boot_package` at sector 32800 (written body-first, header-last). Backups at
+  sectors 256 and 24576 are never touched.
+- **Hardware watchdog and physical escape hatch.** The appended ARM selector
+  checks Vol+ / Vol- (`PD20`/`PD21` on `TG3040`/`TG4040`; LRADC on `TG5040`),
+  work mode, storage type, DRAM size, RTC reboot flags, and every patch site
+  before arming a 16 s hardware watchdog and latching `PEND` in `RTC_GPR7`. A
+  watchdog reset latches `FAIL` and falls back to unmodified stock U-Boot.
+  Holding Vol+ or Vol- always boots unmodified stock with no watchdog and
+  clears all fallback latches, keeping vendor eMMC reflash safe.
+- **Persistent `p8` boot-loop guard.** `boot_normal` stays at TrimUI's factory
+  value, so every stock U-Boot path (watchdog `FAIL` latch, Vol+ / Vol- or
+  LRADC held, sector-24576 fallback, or a power cut mid-install) boots
+  unmodified stock `p5` Linux. When patched U-Boot runs normally and `bo_baseos`
+  is set, it redirects `bootcmd` to `bo_baseos`, disarms the watchdog, clears
+  `RTC_GPR7`, and writes `LNX1` to `RTC_GPR5`. `p8`'s `/init` pins itself in
+  RAM (`mlockall`) and clears `RTC_GPR5` only after passing a 5 s health check
+  (real `p6` overlay mounted, GPU render node present, frontend alive) or on
+  clean shutdown. If `p8` ever panics (`panic=5`) or fails a mount/GPU check,
+  the next boot latches `LNXF` and passes unmodified `boot_normal` through to
+  stock `p5` Linux.
+- **Trial with automatic revert.** First startup after install is a trial
+  (15 s on NextUI, 120 s on the web installer). If a fallback latch tripped
+  during the trial or no confirmation arrives, everything reverts to factory
+  stock automatically.
+- **Exact undo.** `boot_package` and `boot0` are restored from TrimUI's
+  backups, U-Boot environment is restored to TrimUI's factory values, `p8` is
+  restored to TrimUI's `"recovery part not used!\n"` header with trailing blocks
+  zeroed, and any legacy v1.x `/rom` or `/overlay` files are cleaned up.
 
 ## Measuring the startup
 
-The kernel log starts at 0 when Linux does, after the bootloader has already
-burned most of the time. So `bin/bootclock` compares the ARM counter, which
-starts at power-on, with Linux's raw clock. The difference is the time before
-Linux. NTP adjusts neither clock and both pause during sleep, so the number
-holds all day: 6599 ms before a 23-second sleep, 6598 ms after. Add when
-NextUI started `keymon.elf`, and that's the startup time. Without NextUI, it's
-when TrimUI's `MainUI` started.
-
-## The web installer
-
-The page in `web/` talks adb to the Brick over WebUSB. TrimUI's adb asks for
-no key, so `web/adb.js` is a small client of its own with no libraries. The
-page sends the same `speeder.sh` the pak uses to the Brick's `/tmp`, checks
-each file's hash on arrival, and runs it.
-
-TrimUI's launcher resets the USB port once while the Brick starts, which
-drops the connection. So the page changes nothing until the menu program
-runs.
-
-`tools/web-test.mjs` runs the page's code against a real Brick from Node.
+`bin/bootclock` compares the ARM counter (`cntvct_el0`, running since power-on)
+with Linux's `CLOCK_MONOTONIC_RAW`. Their difference is the pre-Linux time.
+Adding the kernel start time of `keymon.elf` (NextUI) or `MainUI` (TrimUI stock
+OS) gives the total power-on to frontend startup time.
 
 ## What goes where
 
-The NextUI pak keeps three things on the SD card. The web installer keeps
-nothing there, and runs from the Brick's `/tmp`.
+On the SD card (NextUI pak only; web installer touches nothing on the card):
 
 | Path on the SD card | What it is |
 |---|---|
 | `Tools/tg5040/Startup Speeder Upper.pak/` | the tool itself |
-| `.userdata/tg5040/.hooks/boot.d/startup-speeder-upper.sync.sh` | the "Keep the changes?" question at startup, there only until you answer |
-| `.userdata/tg5040/logs/Startup Speeder Upper.txt` | a log of what it changed |
+| `.userdata/tg5040/.hooks/boot.d/startup-speeder-upper.sync.sh` | temporary "Keep the changes?" trial hook |
+| `.userdata/tg5040/logs/Startup Speeder Upper.txt` | change log |
 
-Everything else goes on the Brick's internal storage, so the speed-up stays
-even if you swap SD cards:
+On internal storage:
 
-| Path on the Brick | What it is |
+| Location | What it is |
 |---|---|
-| `/etc/startup-speeder-upper` | whether you're in the trial or kept the changes, plus the before and after times |
-| `/etc/init.d/startup-speeder-trial`, `/etc/rc.d/S98startup-speeder-trial`, `/etc/startup-speeder-upper.d/` | the web installer's trial timer and the copy of the tool it runs, there only until you answer |
-| `/etc/init.d/startup-speeder-sd`, `/etc/rc.d/S00startup-speeder-sd` | the script that mounts the SD card early |
-| marked blocks in TrimUI's `/etc/hotplug.d/block/10-mount` and `/etc/init.d/runtrimui` | TrimUI's mount code skips a card that's already mounted, and its launcher waits up to 1 second for the card |
-| `/usr/trimui/bin/MainUI` | the 200-byte stand-in for TrimUI's menu program |
-| `/rom/lib/modules/4.9.191/pvrsrvkm.ko` | the GPU driver without its debug data |
-| `/rom/lib/modules/4.9.191/pvrsrvkm.ko.trimui` | TrimUI's original GPU driver, kept for the undo |
-
-The bootloader and kernel settings aren't files. The tool writes them
-straight to the primary boot0 and boot package on the internal storage, and
-to U-Boot's settings (its environment).
+| Sector 16 (`boot0` primary) | silent `boot0` (backup at 256 untouched) |
+| Sector 32800 (`boot_package` primary) | stock U-Boot + appended selector/hooks (backup at 24576 untouched) |
+| `env` / `env-redund` | `bo_baseos`, `loglevel`, `setargs_mmc` (`boot_normal` stays factory stock) |
+| `/dev/mmcblk0p8` (`recovery`) | 1.04 MiB LZ4 `p8-baseos.sqfs` |
+| `/etc/startup-speeder-upper` | trial/kept state and recorded before/after times |
+| `/etc/init.d/startup-speeder-trial`, `/etc/rc.d/S98startup-speeder-trial`, `/etc/startup-speeder-upper.d/` | temporary web-installer trial timer (removed once kept or undone) |

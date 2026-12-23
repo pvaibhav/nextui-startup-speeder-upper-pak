@@ -1,0 +1,11 @@
+# Pre-Linux boot package metadata for TG5040 (TrimUI v1.1.1). Built by tools/gen-prelinux.py.
+model TG5040
+stock_sectors 2176
+tweaked_sectors 2208
+uboot_size 802816
+payload_size 16384
+stock_pkg_sha256 c2d768ee71e722f4f6fabd766a1115f83f01d24f6c098c191a4bf6e9ee392c07
+tweaked_pkg_sha256 18736030b89fc3142514d78d5b09b6911c76d993ab095f79cbf3510da349b94b
+prod_fast_sha256 ef9874f1bffe0cbb0ca9019e30a6765689b64793f492355ed66601c1ce9d8b95
+dtb_burn_key_off 88808
+dtb_debug_mode_off 88724

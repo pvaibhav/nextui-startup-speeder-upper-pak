@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Startup Speeder Upper</title>
-<meta name="description" content="Takes about 9 seconds off a TrimUI Brick's startup, over a USB cable, from this page.">
+<meta name="description" content="Takes about 12 seconds off a TrimUI Brick or Smart Pro's startup, over a USB cable, from this page.">
 <meta name="author" content="pvaibhav">
 <style>
 :root {
@@ -165,7 +165,7 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule);
 <body>
 <main>
 	<h1>Startup Speeder Upper</h1>
-	<p class="lede">Takes about 9 seconds off your Brick's startup. One button to speed up, one button to undo.</p>
+	<p class="lede">Takes about 12 seconds off your Brick or Smart Pro's startup. One button to speed up, one button to undo.</p>
 	<p class="byline">By <a href="https://github.com/pvaibhav">pvaibhav</a>, who also makes
 	<a href="https://github.com/pvaibhav/BaseOS">BaseOS</a>.</p>
 
@@ -194,22 +194,22 @@ footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--rule);
 
 	<h2>You need</h2>
 	<ul>
-		<li>A Brick, Brick Hammer or Brick Pro on TrimUI firmware 1.1.1. Anything else gets a polite no.</li>
+		<li>A Brick, Brick Hammer, Brick Pro or Smart Pro on TrimUI firmware 1.1.1. Anything else gets a polite no.</li>
 		<li>Chrome or Edge, on a computer or an Android phone.</li>
 		<li>A USB cable that carries data. Switch the Brick on before you plug it in.</li>
 	</ul>
 	<p>It doesn't matter what's on the SD card, or whether there is one. Running NextUI? There's
 	also a <a href="https://github.com/pvaibhav/nextui-startup-speeder-upper-pak#install">pak</a>.</p>
 
-	<h2>What the Brick stops doing</h2>
+	<h2>What the handheld stops doing</h2>
 	<ul>
 		<li>Waiting for a computer's flashing tool that isn't there.</li>
 		<li>Printing boot messages to a serial port nobody's listening to.</li>
-		<li>Napping for up to 250 ms at a time while switching on the screen.</li>
-		<li>Setting up 16 RAM disks. It gets one.</li>
-		<li>Loading 21 MB of GPU driver debug data.</li>
-		<li>Reading TrimUI's 2 MB menu program just to learn its own model name.</li>
-		<li>Waiting for a hotplug event before mounting the SD card.</li>
+		<li>Running early U-Boot uncached and scanning the device tree linearly thousands of times.</li>
+		<li>Power-cycling known panels twice and loading the kernel sequentially after panel delays.</li>
+		<li>Running kernel SLUB allocator debugging checks on every boot allocation.</li>
+		<li>Spawning dozens of serial init shell scripts before mounting the SD card and starting your menu.</li>
+		<li>Waiting for USB host and Wi-Fi controllers before showing the first frame.</li>
 	</ul>
 
 	<h2>If it won't connect</h2>
