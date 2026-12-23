@@ -8,7 +8,7 @@
   "release_filename": "Startup.Speeder.Upper.pakz",
   "platforms": ["tg5040"],
   "changelog": {
-    "2.0.0": "Cuts startup down to about 2.5 seconds (from ~6 seconds in v1.x and ~15 seconds stock), lets a quick tap of the power button turn the Brick on instead of a long hold, and upgrades cleanly from v1.x.",
+    "2.0.0": "- Cuts startup down to about 2.5 seconds (from ~6 seconds in v1.x and ~15 seconds stock).\n- A quick tap of the power button now turns the Brick on instead of a long hold.\n- Upgrades cleanly from v1.x without modifying TrimUI's system files.",
     "1.1.1": "Recognize NextUI boot hooks moved into .system/common/launch.sh.",
     "1.1.0": "Now compatible with the web installer.",
     "1.0.0": "First release."
