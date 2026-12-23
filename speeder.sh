@@ -219,11 +219,16 @@ b0_set() {
 
 # ---- p8 BaseOS-for-Stock rootfs (/dev/by-name/recovery) ---------------------
 # TrimUI ships p8 as a 24-byte placeholder ("recovery part not used!\n").
+# LiveSuit / PhoenixCard flashes pad bytes 0x20..0x1ff of sector 0 with 0xcd
+# (while bytes 0x200..0xfff are zero); our undo pads with zeroes. Accept any
+# sector-0 padding after the 24-byte marker when bytes 0x200..0xfff are empty.
 # v2.0.0 places a ~1.04 MiB LZ4 squashfs there containing static C PID 1,
 # procd-child, deferred USB1/SDIO modules, and stripped GPU modules.
 
 ZERO_4K_SHA=ad7facb2586fc6e966c004d7d1d16b024f5805ff7cb47c7a85dabd8b48892ca7
-FACTORY_REC_4K_SHA=0ad0012e6bb3f0abf7b7149d1b644912036935551300f780f8456c79de5525dc
+FACTORY_REC_24_SHA=fa65773b0b746f567e42c76cbaa0c425201bc2aa0885215ed0616cb4bb37e603
+ZERO_3584_SHA=6cf1b57d59e7111bc218dfb01dda93ac0f776715599a1c69f89035bd20c16a10
+FF_3584_SHA=92feb2e31d43ffb2ce5935a4a58559c35aa422cf7e6f829ddaa5aef1a69190c9
 
 p8_prepare() {
 	[ -f "$DATA/p8.meta" ] || return 1
@@ -249,9 +254,17 @@ p8_prepare() {
 }
 
 p8_state() {
-	local hdr_sha full_sha
-	hdr_sha=$(dd if="$P8_DEV" bs=4096 count=1 2>/dev/null | sha256sum | cut -d' ' -f1)
-	if [ "$hdr_sha" = "$FACTORY_REC_4K_SHA" ] || [ "$hdr_sha" = "$ZERO_4K_SHA" ]; then
+	local hdr_sha rec24_sha tail_sha full_sha
+	dd if="$P8_DEV" of="$TMP/p8.4k" bs=4096 count=1 2>/dev/null || { echo unknown; return; }
+	hdr_sha=$(sha "$TMP/p8.4k")
+	if [ "$hdr_sha" = "$ZERO_4K_SHA" ]; then
+		echo stock
+		return
+	fi
+	rec24_sha=$(dd if="$TMP/p8.4k" bs=24 count=1 2>/dev/null | sha256sum | cut -d' ' -f1)
+	tail_sha=$(dd if="$TMP/p8.4k" bs=512 skip=1 count=7 2>/dev/null | sha256sum | cut -d' ' -f1)
+	if [ "$rec24_sha" = "$FACTORY_REC_24_SHA" ] &&
+		{ [ "$tail_sha" = "$ZERO_3584_SHA" ] || [ "$tail_sha" = "$FF_3584_SHA" ]; }; then
 		echo stock
 		return
 	fi
