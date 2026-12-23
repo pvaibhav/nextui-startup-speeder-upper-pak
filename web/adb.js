@@ -9,6 +9,14 @@ const HANDSHAKE_MS = 5000, SHELL_MS = 120000, PUSH_MS = 60000;
 
 export const ADB_FILTER = { classCode: 0xff, subclassCode: 0x42, protocolCode: 1 };
 
+export class UsbOpenError extends Error {
+	constructor(cause) {
+		super(cause?.message || String(cause));
+		this.name = cause?.name || "NetworkError";
+		this.cause = cause;
+	}
+}
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
@@ -124,8 +132,8 @@ export class Adb {
 	static async open(device) {
 		const found = findInterface(device);
 		if (!found) throw new Error("this device has no adb connection");
-		await device.open();
 		try {
+			await device.open();
 			if (device.configuration?.configurationValue !== found.config.configurationValue) {
 				await device.selectConfiguration(found.config.configurationValue);
 			}
@@ -135,7 +143,7 @@ export class Adb {
 			}
 		} catch (error) {
 			await device.close().catch(() => {});
-			throw error;
+			throw new UsbOpenError(error);
 		}
 		const adb = new Adb(device, found);
 		try {

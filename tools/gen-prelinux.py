@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build, statically verify (Capstone), emulate (14-path strict-alignment ARMv7 MMU-off),
+"""Build, statically verify (Capstone), emulate (18-path strict-alignment ARMv7 MMU-off),
 and emit data/<MODEL>/{prod_fast.bin,pkg.meta} for TG3040, TG4040, and TG5040.
 
 Usage:
@@ -749,7 +749,15 @@ assert st == "WFI" and mmio[0x030090b8] == 0x31 and mmio[0x0700011c] == 0x50454e
 st, mmio, mem = run_selector("lnx1_passthrough", gpr5=0x4c4e5831)
 assert st == "ENTER_UBOOT" and mmio[0x030090b8] == 0xb1 and mmio[0x07000114] == 0x4c4e5831 and mem[0x558:0x558+{veneer_len}] == vsrc
 
-print("SIM PASS [{model}]: 16/16 strict-alignment MMU-off paths + Capstone verified (0 bad BLX, r9_reads=" + str(r9_reads) + ")!")
+# 17: Cold boot writes u16 0xffff (-1 = no key) to +0x504 (and debug_mode to +0x507); MUST take fast path!
+st, mmio, mem = run_selector("cold_boot_key_ffff", lradc=0x0800ffff)
+assert st == "ENTER_UBOOT" and mmio[0x030090b8] == 0xb1 and mmio[0x0700011c] == 0x50454e44 and mem[0x558:0x558+{veneer_len}] == vsrc
+
+# 18: Upper 6-bit LRADC key (63) with nonzero upper byte (+0x507) MUST fall back to stock with 0 WDT
+st, mmio, mem = run_selector("lradc_key_63", lradc=0x0800003f)
+assert st == "ENTER_UBOOT" and mmio[0x030090b8] == 0 and mem[0x558:0x558+{veneer_len}] == zero_pad
+
+print("SIM PASS [{model}]: 18/18 strict-alignment MMU-off paths + Capstone verified (0 bad BLX, r9_reads=" + str(r9_reads) + ")!")
 """
     subprocess.run(["docker", "run", "--rm", "-i", "-v", f"{wdir}:/work:ro", CAPSTONE_IMG, "python3", "-"], input=sim_py, text=True, check=True)
 

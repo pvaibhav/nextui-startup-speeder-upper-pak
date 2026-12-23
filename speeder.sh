@@ -1,5 +1,5 @@
 #!/bin/sh
-# Startup Speeder Upper v2.0.0: the part that changes the handheld. launch.sh is the UI.
+# Startup Speeder Upper v2.0.1: the part that changes the handheld. launch.sh is the UI.
 #
 #   speeder.sh state        prints: stock, partial, restart, trial, fast, undo, or "unknown <why>"
 #                           (restart: installed, and not restarted since)
@@ -119,6 +119,14 @@ pkg_v1_sha() {
 	esac
 }
 
+pkg_v200_sha() {
+	case "$MODEL" in
+		TG3040) echo 73f0f30aa684cef45f60c50420a165acf28d25a4a49831b7451dda03aab880b5 ;;
+		TG4040) echo 3637a9bf2cee3cac61dc94e642a68798b933f7aa91a5535f00843eb64bd4bf67 ;;
+		*) echo "" ;;
+	esac
+}
+
 pkg_prepare() {
 	[ -f "$DATA/pkg.meta" ] && [ -f "$DATA/prod_fast.bin" ] && [ -x "$REPACK" ] || return 1
 	PKG_STOCK_SECS=$(meta_val "$DATA/pkg.meta" stock_sectors)
@@ -127,6 +135,7 @@ pkg_prepare() {
 	PKG_TWEAKED=$(meta_val "$DATA/pkg.meta" tweaked_pkg_sha256)
 	PKG_PAYLOAD_SHA=$(meta_val "$DATA/pkg.meta" prod_fast_sha256)
 	PKG_V1=$(pkg_v1_sha)
+	PKG_V200=$(pkg_v200_sha)
 	[ -n "$PKG_STOCK_SECS" ] && [ -n "$PKG_TWEAKED_SECS" ] && [ -n "$PKG_STOCK" ] && [ -n "$PKG_TWEAKED" ] || return 1
 
 	# Verify tweaked package fits safely before partition 1.
@@ -147,10 +156,13 @@ pkg_prepare() {
 }
 
 pkg_state() {
-	if [ "$(sha "$TMP/pkg.now.full")" = "$PKG_TWEAKED" ]; then
+	local full s
+	full=$(sha "$TMP/pkg.now.full")
+	if [ "$full" = "$PKG_TWEAKED" ]; then
 		echo tweaked
+	elif [ -n "$PKG_V200" ] && [ "$full" = "$PKG_V200" ]; then
+		echo partial
 	else
-		local s
 		s=$(sha "$TMP/pkg.now.stock")
 		if [ "$s" = "$PKG_STOCK" ]; then echo stock
 		elif [ -n "$PKG_V1" ] && [ "$s" = "$PKG_V1" ]; then echo partial
@@ -205,6 +217,10 @@ b0_state() {
 b0_set() {
 	local rc
 	if [ "$1" = tweaked ]; then
+		if [ "$(b0_state)" = tweaked ]; then
+			log "boot0: tweaked (unchanged)"
+			return 0
+		fi
 		dd if="$TMP/b0.tweaked" of="$TMP/b0.first" bs=512 count=1 2>/dev/null &&
 			write_sectors $B0_PRIMARY "$TMP/b0.first"
 		rc=$?
@@ -275,6 +291,10 @@ p8_state() {
 
 p8_set() {
 	if [ "$1" = tweaked ]; then
+		if [ "$(p8_state)" = tweaked ]; then
+			log "p8 BaseOS: tweaked (unchanged)"
+			return 0
+		fi
 		[ -f "$DATA/p8-baseos.sqfs" ] && [ "$(sha "$DATA/p8-baseos.sqfs")" = "$P8_SHA" ] || return 1
 		dd if="$DATA/p8-baseos.sqfs" of="$P8_DEV" bs=65536 conv=fsync 2>/dev/null && sync || return 1
 		[ "$(p8_state)" = tweaked ] && log "p8 BaseOS: tweaked"
@@ -300,6 +320,7 @@ SETARGS_STOCK='setenv bootargs console=${console} root=${mmc_root} rootwait init
 SETARGS_V1="$SETARGS_STOCK rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1 brd.rd_nr=1"
 SETARGS_V2="$SETARGS_V1 slub_debug=-"
 BO_BASEOS='setenv bootargs console=${console} root=/dev/mmcblk0p8 rootfstype=squashfs ro rootwait init=/init loglevel=1 partitions=${partitions} cma=${cma} gpt=1 rotpk_status=${rotpk_status} pstore_blk.blkdev=${blkoops_blkdev} pstore.update_ms=${pstore_update_ms} rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1 brd.rd_nr=1 slub_debug=- panic=5 androidboot.mode=normal;fdt addr ${fdtcontroladdr};fdt set /soc@03000000/ehci1-controller@0x05200000 status late;fdt set /soc@03000000/ohci1-controller@0x05200400 status late;fdt set /soc@03000000/sdmmc@04021000 status late;fdt set /soc@03000000/s_twi@0x07081400/pmu@34/powerkey@0 pmu_powkey_on_time <0>;sunxi_flash read 4007f800 ${boot_partition};bootm 4007f800'
+BO_BASEOS_V200_RC='setenv bootargs console=${console} root=/dev/mmcblk0p8 rootfstype=squashfs ro rootwait init=/init loglevel=1 partitions=${partitions} cma=${cma} gpt=1 rotpk_status=${rotpk_status} pstore_blk.blkdev=${blkoops_blkdev} pstore.update_ms=${pstore_update_ms} rcupdate.rcu_expedited=1 rcupdate.rcu_normal_after_boot=1 brd.rd_nr=1 slub_debug=- panic=5 androidboot.mode=normal;fdt addr ${fdtcontroladdr};fdt set /soc@03000000/ehci1-controller@0x05200000 status late;fdt set /soc@03000000/ohci1-controller@0x05200400 status late;fdt set /soc@03000000/sdmmc@04021000 status late;sunxi_flash read 4007f800 ${boot_partition};bootm 4007f800'
 
 env_get() { fw_printenv -n "$1" 2>/dev/null; }
 
@@ -319,7 +340,7 @@ env_state() {
 	else
 		case "$l" in 1|8) ;; *) echo unknown; return ;; esac
 		case "$a" in "$SETARGS_STOCK"|"$SETARGS_V1"|"$SETARGS_V2") ;; *) echo unknown; return ;; esac
-		if [ -n "$bb" ] && [ "$bb" != "$BO_BASEOS" ]; then echo unknown; return; fi
+		if [ -n "$bb" ] && [ "$bb" != "$BO_BASEOS" ] && [ "$bb" != "$BO_BASEOS_V200_RC" ]; then echo unknown; return; fi
 		echo partial
 	fi
 }
@@ -631,7 +652,7 @@ locked() {
 
 cmd_install() {
 	prepare || { fail "not a system I know: $WHY"; return 1; }
-	[ -f "$DATA/p8-baseos.sqfs" ] && [ "$(sha "$DATA/p8-baseos.sqfs")" = "$P8_SHA" ] || { fail "missing or corrupt p8-baseos.sqfs"; return 1; }
+	[ "$(p8_state)" = tweaked ] || { [ -f "$DATA/p8-baseos.sqfs" ] && [ "$(sha "$DATA/p8-baseos.sqfs")" = "$P8_SHA" ]; } || { fail "missing or corrupt p8-baseos.sqfs"; return 1; }
 	case " $(parts) " in *" unknown "*) fail "not a system I know: $(parts)"; return 1 ;; esac
 	prior=$1
 	old_before=$(field before)
@@ -643,7 +664,7 @@ cmd_install() {
 				*) [ "$old_before" -gt "$prior" ] && prior=$old_before ;;
 			esac ;;
 	esac
-	log "install v2.0.0 on $MODEL, prior startup ${prior:-unknown} ms"
+	log "install v2.0.1 on $MODEL, prior startup ${prior:-unknown} ms"
 	via=pak; [ "$2" = web ] && via=web
 	{ if [ "$via" = web ]; then watch_install; else write_hook; fi; } && set_state trial "$prior" "" "$(boot_id)" "$via" || {
 		fail "could not write the trial state; putting everything back"

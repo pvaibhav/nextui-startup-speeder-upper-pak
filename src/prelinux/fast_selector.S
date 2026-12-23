@@ -1,4 +1,4 @@
-/* Startup Speeder Upper v2.0.0: Single-Image ARM Selector + Dynamic Early-MMU + Thumb-2 Hooks.
+/* Startup Speeder Upper v2.0.1: Single-Image ARM Selector + Dynamic Early-MMU + Thumb-2 Hooks.
  *
  * Linked immediately after unmodified factory stock-u-boot.bin (PAYLOAD_BASE = 0x4a000000 + UBOOT_SIZE)
  * using per-model constants from generated model_cfg.h (TG3040, TG4040, TG5040).
@@ -133,13 +133,18 @@ hang_loop:
     dsb sy
     b fallback_stock
 #else
-    /* TG5040 (Smart Pro): Vol- is read via LRADC (boot0 records key in [0x4a000504],
-     * and live LRADC_INTS bit 0 / LRADC_DATA0 > 10 indicates key held).
+    /* TG5040 (Smart Pro): Vol- is read via LRADC (boot0 records u16 key in [0x4a000504],
+     * 0 or 0xffff on cold boot = no key; valid 6-bit LRADC key values are 1..63;
+     * live LRADC_INTS bit 0 / LRADC_DATA0 > 10 also indicates key held).
      * If held: clear FAIL/PEND/LNX latches and enter unmodified stock WITHOUT WDT. */
     ldr r9, =UBOOT_BASE
-    ldr r0, [r9, #0x504]
+    add r1, r9, #0x500
+    ldrh r0, [r1, #4]
     cmp r0, #0
-    bne clear_latches_stock
+    beq 31f
+    cmp r0, #64
+    blo clear_latches_stock
+31:
     ldr r1, =LRADC_INTS
     ldr r0, [r1]
     tst r0, #1
@@ -191,9 +196,13 @@ clear_latches_stock:
     blo fallback_stock
     cmp r0, #2048
     bhi fallback_stock
-    ldr r0, [r9, #0x504]      /* LRADC key */
+    add r1, r9, #0x500
+    ldrh r0, [r1, #4]         /* u16 LRADC key_input: 0 or 0xffff (-1 on cold boot) = no key */
     cmp r0, #0
-    bne fallback_stock
+    beq 5f
+    cmp r0, #64               /* valid 6-bit LRADC key values are 1..63 */
+    blo fallback_stock
+5:
     ldr r2, =RTC_GPR6         /* RTC reboot mode (efex/recovery/fastboot/0x5c) */
     ldr r0, [r2]
     cmp r0, #0

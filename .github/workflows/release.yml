@@ -26,13 +26,13 @@ jobs:
 
       - name: Check the scripts
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck
+          sudo apt-get update -qq && sudo apt-get install -y -qq shellcheck musl-tools
           for f in launch.sh speeder.sh ui.sh; do sh -n "$f"; done
           shellcheck -s sh -S warning -e SC3043 launch.sh speeder.sh ui.sh
           for f in web/*.js; do node --check "$f"; done
 
       - name: Build
-        run: CC=gcc sh tools/build.sh
+        run: CC=musl-gcc sh tools/build.sh
 
       - name: Publish
         if: github.event_name == 'push'

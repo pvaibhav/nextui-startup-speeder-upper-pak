@@ -1,12 +1,13 @@
 // What the page does to a Brick, without any page: connect, send the tool to
 // the Brick's /tmp, and run speeder.sh there. app.js is the page.
 
-import { Adb } from "./adb.js";
+import { Adb, UsbOpenError } from "./adb.js";
 
 const KIT = "/tmp/startup-speeder-upper-kit";
 const MODELS = ["TG3040", "TG4040"];
 
 export class NotABrick extends Error {}
+export class KitError extends Error {}
 
 const quote = (text) => `'${String(text).replace(/'/g, `'\\''`)}'`;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,9 +18,9 @@ export class Brick {
 		const serial = device.serialNumber;
 		const adb = await Adb.open(device);
 		try {
-			const brick = new Brick(adb, serial);
+			const brick = new Brick(adb, serial, kit);
 			await brick.identify();
-			await brick.sendKit(kit);
+			await brick.sendKit(kit, { includePayload: false });
 			return brick;
 		} catch (error) {
 			await adb.close();
@@ -27,9 +28,10 @@ export class Brick {
 		}
 	}
 
-	constructor(adb, serial) {
+	constructor(adb, serial, kit) {
 		this.adb = adb;
 		this.serial = serial;
+		this.kit = kit;
 		this.model = "";
 	}
 
@@ -54,9 +56,12 @@ export class Brick {
 	}
 
 	// Sends the files this model needs, skipping those already there from an
-	// earlier visit since the last restart.
-	async sendKit(kit) {
-		const files = kit.manifest.files.filter((file) => !file.model || file.model === this.model);
+	// earlier visit since the last restart. p8-baseos.sqfs (~1 MB) is deferred
+	// until install() so initial status checks stay fast.
+	async sendKit(kit, { includePayload = true } = {}) {
+		const files = kit.manifest.files.filter(
+			(file) => (!file.model || file.model === this.model) && (includePayload || !file.path.endsWith("/p8-baseos.sqfs")),
+		);
 		const sums = async () => {
 			const list = files.map((file) => quote(file.path)).join(" ");
 			const { output } = await this.adb.shell(`cd ${KIT} 2>/dev/null && sha256sum ${list} 2>/dev/null`);
@@ -112,7 +117,8 @@ export class Brick {
 		};
 	}
 
-	install(nowMs) {
+	async install(nowMs) {
+		await this.sendKit(this.kit, { includePayload: true });
 		return this.speeder(`install ${quote(nowMs ?? "")} web`);
 	}
 
@@ -149,15 +155,18 @@ const SETTLE_SECONDS = 45;
 // Connects to the Brick with this serial number and waits until it has
 // finished starting. Returns { brick, status }. With previousBootId (what
 // restart() returned), a Brick that has not restarted yet does not count.
-export async function settle(usb, serial, kit, { previousBootId = "", timeoutMs = 90000 } = {}) {
+export async function settle(usb, serial, kit, { device: picked = null, previousBootId = "", timeoutMs = previousBootId ? 90000 : 20000 } = {}) {
 	const deadline = Date.now() + timeoutMs;
 	let lastError = new Error("the Brick did not come back");
 	let first = true;
 	while (Date.now() < deadline) {
 		if (!first) await sleep(700);
+		let device = first && !previousBootId ? picked : null;
 		first = false;
-		const devices = await usb.getDevices().catch(() => []);
-		const device = devices.find((d) => d.serialNumber === serial);
+		if (!device) {
+			const devices = await usb.getDevices().catch(() => []);
+			device = devices.find((d) => d.serialNumber === serial);
+		}
 		if (!device) continue;
 		let brick = null;
 		try {
@@ -176,6 +185,8 @@ export async function settle(usb, serial, kit, { previousBootId = "", timeoutMs 
 		} catch (error) {
 			lastError = error;
 			if (brick) await brick.close().catch(() => {});
+			if (error instanceof NotABrick || error instanceof KitError) throw error;
+			if (!previousBootId && error instanceof UsbOpenError) throw error;
 		}
 	}
 	throw lastError;

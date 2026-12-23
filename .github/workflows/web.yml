@@ -25,11 +25,12 @@ jobs:
 
       - name: Check the scripts
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
           sh -n speeder.sh
           for f in web/*.js; do node --check "$f"; done
 
       - name: Build
-        run: CC=gcc sh tools/build.sh
+        run: CC=musl-gcc sh tools/build.sh
 
       - uses: actions/upload-pages-artifact@v3
         with:

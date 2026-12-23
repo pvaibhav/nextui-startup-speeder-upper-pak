@@ -2,7 +2,7 @@
 // questions the NextUI pak asks on the real one.
 
 import { ADB_FILTER } from "./adb.js";
-import { NotABrick, settle } from "./installer.js";
+import { KitError, NotABrick, settle } from "./installer.js";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -69,13 +69,13 @@ function usbBackend() {
 	const loadKit = async () => {
 		if (kit) return kit;
 		const response = await fetch("kit/manifest.json", { cache: "no-cache" });
-		if (!response.ok) throw new Error("could not load the installer's files");
+		if (!response.ok) throw new KitError("could not load the installer's files");
 		const manifest = await response.json();
 		kit = {
 			manifest,
 			load: async (path) => {
 				const file = await fetch(`kit/${path}`, { cache: "no-cache" });
-				if (!file.ok) throw new Error(`could not load ${path}`);
+				if (!file.ok) throw new KitError(`could not load ${path}`);
 				return new Uint8Array(await file.arrayBuffer());
 			},
 		};
@@ -83,7 +83,7 @@ function usbBackend() {
 	};
 	return {
 		available: Boolean(navigator.usb),
-		pick: async () => (await navigator.usb.requestDevice({ filters: [ADB_FILTER] })).serialNumber,
+		pick: async () => navigator.usb.requestDevice({ filters: [ADB_FILTER] }),
 		settle: async (options) => settle(navigator.usb, serial, await loadKit(), options),
 	};
 }
@@ -101,7 +101,7 @@ function demoBackend(first) {
 	};
 	return {
 		available: true,
-		pick: async () => "demo",
+		pick: async () => ({ serialNumber: "demo" }),
 		settle: async () => {
 			await sleep(1200);
 			const stock = state === "stock";
@@ -148,14 +148,16 @@ function start() {
 	show("Plug your Brick into this computer with a USB cable.", {
 		yes: "CONNECT",
 		onYes: async () => {
+			let device;
 			try {
-				serial = await backend.pick();
+				device = await backend.pick();
 			} catch (error) {
 				if (error.name === "NotFoundError") return start();
 				throw error;
 			}
+			serial = device.serialNumber || "";
 			busy("Having a look...");
-			await look();
+			await look({ device });
 		},
 	});
 }
@@ -271,7 +273,10 @@ function fail(error) {
 		return say("Sorry, this only works on the\nTrimUI Brick, Brick Hammer\nand Brick Pro.");
 	}
 	if (error.name === "SecurityError" || error.name === "NetworkError" || error.name === "InvalidStateError") {
-		return say("Couldn't open the Brick's USB connection.\nSee \"If it won't connect\" below.", error.message);
+		const note = /claim/i.test(error.message || "")
+			? "Another program (often adb) is holding the USB port. Run adb kill-server and try again."
+			: error.message;
+		return say("Couldn't open the Brick's USB connection.\nSee \"If it won't connect\" below.", note);
 	}
 	say("Lost the connection to your Brick.\nCheck the cable and connect again.", error.message);
 }
