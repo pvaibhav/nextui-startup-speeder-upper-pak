@@ -508,9 +508,11 @@ asm_mark_jd9168:
     bl c_mark_jd9168
     pop {r0-r4, pc}
 
-/* Skip cycle 2 (LCD_power_off + LCD_power_on #2 + redundant dsi_clk_enable) ONLY when
- * positive jd9168 matched; every other panel runs 100% unmodified stock cycle 2!
- * lr points to `movs r0,#0 (2) + bl power_on (4) + mov r0,r7 (2) + bl dsi_clk_enable (4)` = 12 B. */
+/* Skip cycle 2 (LCD_power_off + LCD_power_on #2) ONLY when positive jd9168 matched;
+ * every other panel runs 100% unmodified stock cycle 2.
+ * lr points to `movs r0,#0 (2) + bl LCD_power_on (4)` = 6 B; returning to lr+6 MUST still
+ * execute `mov r0,r7; bl sunxi_lcd_dsi_clk_enable` (dsi_start mode 5) so DSI exits LPRX
+ * (mode 4) left by dsi_dcs_rd and TCON0 VSYNC/IOMMU smooth-boot handoff succeeds. */
 .global asm_maybe_skip_cycle2
 .thumb_func
 asm_maybe_skip_cycle2:
@@ -520,7 +522,7 @@ asm_maybe_skip_cycle2:
     cmp r0, #0
     beq 3f
     pop {r1-r5, lr}
-    add.w lr, lr, #12
+    add.w lr, lr, #6
     bx lr
 3:
     mov r0, r4
