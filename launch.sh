@@ -6,7 +6,7 @@ cd "$PAK_DIR" || exit 1
 . ./ui.sh
 SPEEDER="$PAK_DIR/speeder.sh"
 
-# What a sped-up startup measures, in seconds (Brick, Brick Hammer, Brick Pro, Smart Pro).
+# What a sped-up startup measures, in seconds (Brick, Brick Hammer, Brick Pro).
 TARGET="2.5"
 
 restart() {
@@ -28,9 +28,9 @@ has_boot_hooks() {
 }
 
 case "$(sed -n 's/^hwserial[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo | cut -c1-6)" in
-	TG3040 | TG4040 | TG5040) ;;
+	TG3040 | TG4040) ;;
 	*)
-		say "Sorry, this only works on the\nTrimUI Brick, Brick Hammer,\nBrick Pro and Smart Pro."
+		say "Sorry, this only works on the\nTrimUI Brick, Brick Hammer\nand Brick Pro."
 		exit 0
 		;;
 esac
@@ -47,7 +47,7 @@ stock | partial)
 		exit 0
 	fi
 	msg="Do you want to make the startup faster?"
-	[ -n "$now" ] && msg="Your TrimUI took $(secs "$now") seconds to start.\nLet's dunk that down to about $TARGET.\n\n$msg"
+	[ -n "$now" ] && msg="Your Brick took $(secs "$now") seconds to start.\nLet's dunk that down to about $TARGET.\n\n$msg"
 	ask "$msg" || exit 0
 	busy "Speeding things up..."
 	if "$SPEEDER" install "$now"; then
@@ -67,9 +67,9 @@ fast)
 	[ -n "$now" ] || now=$("$SPEEDER" field after)
 	msg="You're already on the fast lane,\nremove the tweaks?"
 	if [ -n "$now" ] && [ -n "$before" ] && [ "$before" -gt "$now" ]; then
-		msg="Your TrimUI took $(secs "$now") seconds to start.\nThat's $(secs $((before - now))) seconds less waiting.\n\n$msg"
+		msg="Your Brick took $(secs "$now") seconds to start.\nThat's $(secs $((before - now))) seconds less waiting.\n\n$msg"
 	elif [ -n "$now" ]; then
-		msg="Your TrimUI took $(secs "$now") seconds to start.\n\n$msg"
+		msg="Your Brick took $(secs "$now") seconds to start.\n\n$msg"
 	fi
 	ask "$msg" || exit 0
 	busy "Back to the slow lane..."
@@ -98,9 +98,9 @@ undo)
 	say "Not everything could be put back.\nOpen Startup Speeder Upper to try again."
 	;;
 "unknown boot package")
-	say "This TrimUI runs a firmware I don't know,\nso I'm leaving it alone.\n\nIt needs TrimUI's firmware 1.1.1."
+	say "This Brick runs a firmware I don't know,\nso I'm leaving it alone.\n\nIt needs TrimUI's firmware 1.1.1."
 	;;
 *)
-	say "Something on this TrimUI was changed by another tool,\nso I'm leaving it alone."
+	say "Something on this Brick was changed by another tool,\nso I'm leaving it alone."
 	;;
 esac

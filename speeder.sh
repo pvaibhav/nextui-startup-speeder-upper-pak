@@ -12,7 +12,7 @@
 #   speeder.sh left         prints the seconds left to answer a web install's trial
 #   speeder.sh restart      restarts the handheld
 #
-# Supports TrimUI Brick / Brick Hammer (TG3040), Brick Pro (TG4040), and Smart Pro (TG5040)
+# Supports TrimUI Brick / Brick Hammer (TG3040) and Brick Pro (TG4040)
 # on TrimUI firmware v1.1.1. Leaves /rom and /overlay completely unmodified (and automatically
 # restores any v1.x /rom or /overlay tweaks on upgrade or remove).
 #
@@ -21,7 +21,7 @@
 #   - Backup boot0 (sector 256) and backup boot_package (sector 24576) are never modified.
 #   - Primary boot_package (sector 32800) is written body-first, header-last.
 #   - Pre-Linux selector verifies all patch bytes before arming a 16 s hardware watchdog and
-#     falls back to unmodified stock on Vol+ / Vol- (or LRADC on Smart Pro) or watchdog reset.
+#     falls back to unmodified stock on Vol+ / Vol- or watchdog reset.
 #   - Persistent p8 boot-loop guard (RTC_GPR5 LNX1->LNXF) automatically drops to stock p5
 #     Linux if p8 ever panics or fails its 5 s health check.
 #   - First startup after install is a trial (15 s on-device / 120 s web) with automatic undo.
@@ -363,8 +363,6 @@ gpu_v1_pins() {
 			GPU_SMALL=ff92cd946170e9525cf1359953e073c154108cc55e08ad62f17be31d4e5c9d73 ;;
 		TG4040) GPU_STOCK=5e01c1be38849b2e8bf78d429826c9ce554ab704fffb3bba32c794b78a1a9a8d
 			GPU_SMALL=f5d1850623fa50899538e9a6f88d9efdffe9d18254b162c7220e6e79de4bddc2 ;;
-		TG5040) GPU_STOCK=dcaeb44855d16111d7c62511db101f596fedebac9647bc238dab8b108bc5f21b
-			GPU_SMALL="" ;;
 	esac
 }
 
@@ -464,7 +462,7 @@ legacy_clean() {
 prepare() {
 	WHY=""
 	rm -rf "$TMP" && mkdir -p "$TMP" "$(dirname "$LOG")" || { WHY="no room in /tmp"; return 1; }
-	case "$MODEL" in TG3040|TG4040|TG5040) ;; *) WHY="model $MODEL"; return 1 ;; esac
+	case "$MODEL" in TG3040|TG4040) ;; *) WHY="model $MODEL"; return 1 ;; esac
 	gpu_v1_pins
 	pkg_prepare || { WHY="boot package"; return 1; }
 	b0_prepare || { WHY="boot0"; return 1; }
@@ -635,9 +633,19 @@ cmd_install() {
 	prepare || { fail "not a system I know: $WHY"; return 1; }
 	[ -f "$DATA/p8-baseos.sqfs" ] && [ "$(sha "$DATA/p8-baseos.sqfs")" = "$P8_SHA" ] || { fail "missing or corrupt p8-baseos.sqfs"; return 1; }
 	case " $(parts) " in *" unknown "*) fail "not a system I know: $(parts)"; return 1 ;; esac
-	log "install v2.0.0 on $MODEL, prior startup ${1:-unknown} ms"
+	prior=$1
+	old_before=$(field before)
+	case "$old_before" in
+		"" | *[!0-9]*) ;;
+		*)
+			case "$prior" in
+				"" | *[!0-9]*) prior=$old_before ;;
+				*) [ "$old_before" -gt "$prior" ] && prior=$old_before ;;
+			esac ;;
+	esac
+	log "install v2.0.0 on $MODEL, prior startup ${prior:-unknown} ms"
 	via=pak; [ "$2" = web ] && via=web
-	{ if [ "$via" = web ]; then watch_install; else write_hook; fi; } && set_state trial "$1" "" "$(boot_id)" "$via" || {
+	{ if [ "$via" = web ]; then watch_install; else write_hook; fi; } && set_state trial "$prior" "" "$(boot_id)" "$via" || {
 		fail "could not write the trial state; putting everything back"
 		cmd_remove
 		return 1

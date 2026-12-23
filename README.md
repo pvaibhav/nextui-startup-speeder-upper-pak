@@ -1,13 +1,13 @@
 # Startup Speeder Upper
 
-Makes the TrimUI Brick, Brick Hammer, Brick Pro and Smart Pro start in about
+Makes the TrimUI Brick, Brick Hammer and Brick Pro start in about
 2.5 seconds instead of 15. One button to speed up, one button to undo.
 
 | Before | v1.1.1 | v2.0.0 |
 |---|---|---|
-| 14.9 s | 5.8 s | 2.4 s |
+| 14.8–15.0 s | 5.5–5.8 s | 2.4–2.5 s |
 
-*(Measured on TrimUI Brick Hammer with NextUI from power-on to `keymon.elf`.)*
+*(Measured on TrimUI Brick Hammer at 2.4 s and Brick Pro at 2.5 s with NextUI from power-on to `keymon.elf`.)*
 
 <img src="docs/screenshots/offer.png" alt="Your Brick took 14.9 seconds to start. Let's dunk that down to about 2.5." width="400">
 
@@ -45,8 +45,8 @@ slow lane.
 
 ## Needs
 
-- A TrimUI Brick (`TG3040`), Brick Hammer (`TG3040`), Brick Pro (`TG4040`), or
-  Smart Pro (`TG5040`) on TrimUI firmware 1.1.1. Anything else gets a polite no.
+- A TrimUI Brick (`TG3040`), Brick Hammer (`TG3040`), or Brick Pro (`TG4040`)
+  on TrimUI firmware 1.1.1. Anything else gets a polite no.
 - NextUI with startup hooks, or the web installer and a USB cable.
 
 ## What stops happening at startup

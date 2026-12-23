@@ -2,13 +2,13 @@
   "name": "Startup Speeder Upper",
   "version": "2.0.0",
   "type": "TOOL",
-  "description": "Makes the TrimUI Brick, Brick Hammer, Brick Pro and Smart Pro start in about 2.5 seconds instead of 15. One button to speed up, one button to undo.",
+  "description": "Makes the TrimUI Brick, Brick Hammer and Brick Pro start in about 2.5 seconds instead of 15. One button to speed up, one button to undo.",
   "author": "pvaibhav",
   "repo_url": "https://github.com/pvaibhav/nextui-startup-speeder-upper-pak",
   "release_filename": "Startup.Speeder.Upper.pakz",
   "platforms": ["tg5040"],
   "changelog": {
-    "2.0.0": "Pre-Linux U-Boot acceleration (early MMU, FDT index, overlapped kernel preload, watchdog rollback) plus bundled p8 BaseOS-for-Stock init (parallel mounts, deferred USB/SDIO, slub_debug=-) cutting startup to ~2.5 s while leaving /rom and /overlay untouched. Adds TrimUI Smart Pro (TG5040) support and seamless upgrade from v1.x.",
+    "2.0.0": "Cuts startup from ~6 s down to ~2.5 s with faster pre-Linux boot and a lightweight startup runner in the unused recovery partition, leaving TrimUI's system partitions untouched. Upgrades cleanly from v1.x.",
     "1.1.1": "Recognize NextUI boot hooks moved into .system/common/launch.sh.",
     "1.1.0": "Now compatible with the web installer.",
     "1.0.0": "First release."

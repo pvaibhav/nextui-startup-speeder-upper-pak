@@ -268,7 +268,7 @@ function fail(error) {
 	console.error(error);
 	drop();
 	if (error instanceof NotABrick) {
-		return say("Sorry, this only works on the\nTrimUI Brick, Brick Hammer,\nBrick Pro and Smart Pro.");
+		return say("Sorry, this only works on the\nTrimUI Brick, Brick Hammer\nand Brick Pro.");
 	}
 	if (error.name === "SecurityError" || error.name === "NetworkError" || error.name === "InvalidStateError") {
 		return say("Couldn't open the Brick's USB connection.\nSee \"If it won't connect\" below.", error.message);

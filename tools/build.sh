@@ -43,7 +43,7 @@ cp "$presenter" "$PAK/bin/minui-presenter"
 cp build/bootclock build/repack_pkg "$PAK/bin/"
 chmod 0755 "$PAK/launch.sh" "$PAK/speeder.sh" "$PAK/bin/"*
 
-for model in TG3040 TG4040 TG5040; do
+for model in TG3040 TG4040; do
 	grep -q '^tweaked_pkg_sha256 ' "$PAK/data/$model/pkg.meta"
 	grep -q '^p8_sha256 ' "$PAK/data/$model/p8.meta"
 	[ -s "$PAK/data/$model/prod_fast.bin" ]

@@ -1,11 +1,11 @@
 # How it works
 
-A stock TrimUI A133P handheld (Brick, Brick Hammer, Brick Pro, or Smart Pro)
-spends about 15 seconds starting up. v2.0.0 cuts that to about 2.4 seconds
-(measured on Brick Hammer from power-on to `keymon.elf`) while keeping the
-unmodified TrimUI Linux kernel, leaving `/rom` and `/overlay` untouched, and
-remaining transparent to NextUI, MinUI, Spruce, CrossMix, and TrimUI's own
-`MainUI`.
+A stock TrimUI Brick (Brick, Brick Hammer, or Brick Pro) spends about
+15 seconds starting up. v2.0.0 cuts that to about 2.4 seconds on Brick Hammer
+and 2.5 seconds on Brick Pro (measured from power-on to `keymon.elf`) while
+keeping the unmodified TrimUI Linux kernel, leaving `/rom` and `/overlay`
+untouched, and remaining transparent to NextUI, MinUI, Spruce, CrossMix, and
+TrimUI's own `MainUI`.
 
 ## The tweaks
 
@@ -40,17 +40,16 @@ remaining transparent to NextUI, MinUI, Spruce, CrossMix, and TrimUI's own
   `boot_package` at sector 32800 (written body-first, header-last). Backups at
   sectors 256 and 24576 are never touched.
 - **Hardware watchdog and physical escape hatch.** The appended ARM selector
-  checks Vol+ / Vol- (`PD20`/`PD21` on `TG3040`/`TG4040`; LRADC on `TG5040`),
-  work mode, storage type, DRAM size, RTC reboot flags, and every patch site
-  before arming a 16 s hardware watchdog and latching `PEND` in `RTC_GPR7`. A
-  watchdog reset latches `FAIL` and falls back to unmodified stock U-Boot.
-  Holding Vol+ or Vol- always boots unmodified stock with no watchdog and
-  clears all fallback latches, keeping vendor eMMC reflash safe.
+  checks Vol+ / Vol- (`PD20`/`PD21`), work mode, storage type, DRAM size, RTC
+  reboot flags, and every patch site before arming a 16 s hardware watchdog and
+  latching `PEND` in `RTC_GPR7`. A watchdog reset latches `FAIL` and falls back
+  to unmodified stock U-Boot. Holding Vol+ or Vol- always boots unmodified stock
+  with no watchdog and clears all fallback latches, keeping vendor eMMC reflash
+  safe.
 - **Persistent `p8` boot-loop guard.** `boot_normal` stays at TrimUI's factory
-  value, so every stock U-Boot path (watchdog `FAIL` latch, Vol+ / Vol- or
-  LRADC held, sector-24576 fallback, or a power cut mid-install) boots
-  unmodified stock `p5` Linux. When patched U-Boot runs normally and `bo_baseos`
-  is set, it redirects `bootcmd` to `bo_baseos`, disarms the watchdog, clears
+  value, so every stock U-Boot path (watchdog `FAIL` latch, Vol+ / Vol- held,
+  sector-24576 fallback, or a power cut mid-install) boots unmodified stock `p5`
+  Linux. When patched U-Boot runs normally and `bo_baseos` is set, it redirects `bootcmd` to `bo_baseos`, disarms the watchdog, clears
   `RTC_GPR7`, and writes `LNX1` to `RTC_GPR5`. `p8`'s `/init` pins itself in
   RAM (`mlockall`) and clears `RTC_GPR5` only after passing a 5 s health check
   (real `p6` overlay mounted, GPU render node present, frontend alive) or on

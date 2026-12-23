@@ -4,7 +4,7 @@
 import { Adb } from "./adb.js";
 
 const KIT = "/tmp/startup-speeder-upper-kit";
-const MODELS = ["TG3040", "TG4040", "TG5040"];
+const MODELS = ["TG3040", "TG4040"];
 
 export class NotABrick extends Error {}
 
