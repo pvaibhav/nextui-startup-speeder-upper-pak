@@ -1,5 +1,5 @@
 #!/bin/sh
-# Startup Speeder Upper v2.0.1: the part that changes the handheld. launch.sh is the UI.
+# Startup Speeder Upper v2.0.2: the part that changes the handheld. launch.sh is the UI.
 #
 #   speeder.sh state        prints: stock, partial, restart, trial, fast, undo, or "unknown <why>"
 #                           (restart: installed, and not restarted since)
@@ -285,8 +285,19 @@ p8_state() {
 		return
 	fi
 	full_sha=$(dd if="$P8_DEV" bs=4096 count=$((P8_SIZE / 4096)) 2>/dev/null | sha256sum | cut -d' ' -f1)
-	if [ "$full_sha" = "$P8_SHA" ]; then echo tweaked
-	else echo unknown; fi
+	if [ "$full_sha" = "$P8_SHA" ]; then
+		echo tweaked
+		return
+	fi
+	local v200_size=1089536
+	if [ "$P8_SIZE" != "$v200_size" ]; then
+		full_sha=$(dd if="$P8_DEV" bs=4096 count=$((v200_size / 4096)) 2>/dev/null | sha256sum | cut -d' ' -f1)
+	fi
+	case "$MODEL:$full_sha" in
+		TG3040:0b2efa06c01ea47cb4bbf48541fe376519097f5b7ac6652b9bcd4492816f1920 | \
+		TG4040:7095acf672153315f581344869749ac3beca637820531186e355c67dc58c6ba4) echo partial ;;
+		*) echo unknown ;;
+	esac
 }
 
 p8_set() {
@@ -664,7 +675,7 @@ cmd_install() {
 				*) [ "$old_before" -gt "$prior" ] && prior=$old_before ;;
 			esac ;;
 	esac
-	log "install v2.0.1 on $MODEL, prior startup ${prior:-unknown} ms"
+	log "install v2.0.2 on $MODEL, prior startup ${prior:-unknown} ms"
 	via=pak; [ "$2" = web ] && via=web
 	{ if [ "$via" = web ]; then watch_install; else write_hook; fi; } && set_state trial "$prior" "" "$(boot_id)" "$via" || {
 		fail "could not write the trial state; putting everything back"

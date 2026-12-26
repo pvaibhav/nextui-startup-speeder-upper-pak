@@ -108,7 +108,7 @@ def build_model_sqfs(model: str, init_bin: Path, procd_bin: Path, usb_ko: Path, 
 
     manifest = {
         "model": model,
-        "version": "2.0.0",
+        "version": json.loads((REPO / "pak.json").read_text())["version"],
         "kernel_release": "4.9.191",
         "kernel_sha256": sha256_file(kern_img),
         "pvrsrvkm_sha256": sha256_file(pvr_ko),

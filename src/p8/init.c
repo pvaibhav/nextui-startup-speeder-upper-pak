@@ -657,6 +657,7 @@ int main(int argc, char **argv) {
     (void)mount("cgroup", "/sys/fs/cgroup", "cgroup", MS_NOSUID | MS_NODEV | MS_NOEXEC | MS_RELATIME, "cpu");
 
     mkdir("/tmp/run", 0755);
+    mkdir("/tmp/empty", 0700);
     mkdir("/tmp/lock", 0755);
     mkdir("/tmp/log", 0755);
     mkdir("/tmp/state", 0755);
@@ -768,6 +769,14 @@ int main(int argc, char **argv) {
     (void)mlockall(MCL_CURRENT | MCL_FUTURE);
 
     apply_system_config();
+
+    /* NativeSSH can start or stop sshd in auto.sh before background services run. */
+    run_sh("for type in rsa ecdsa ed25519; do "
+           "key=/etc/ssh/ssh_host_${type}_key; "
+           "[ -f \"$key\" ] || /usr/bin/ssh-keygen -N '' -t \"$type\" -f \"$key\"; "
+           "done; "
+           "[ -x /etc/rc.d/S50sshd ] && [ \"$(/usr/trimui/bin/systemval enablessh)\" = 1 ] && "
+           "exec /usr/sbin/sshd", 1);
 
     struct sigaction sa;
     memset(&sa, 0, sizeof(sa));
